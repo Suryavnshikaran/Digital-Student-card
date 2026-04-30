@@ -94,7 +94,7 @@
 
     <!-- 1. Form Section -->
     <div class="form-container" id="regForm">
-        <h3 style="margin-top:0; text-align: center; color: var(--primary);">Student Registration</h3>
+        <h3 style="margin-top:0; text-align: center; color: var(--primary);">Student ID Generator</h3>
         <label style="font-size: 0.8rem;">Upload Photo:</label>
         <input type="file" id="imageInput" accept="image/*">
         <input type="text" id="nameInput" placeholder="Full Name">
@@ -102,8 +102,7 @@
         <input type="text" id="contactInput" placeholder="Contact No">
         <input type="text" id="sessionInput" placeholder="Session">
         
-        <!-- Ab sirf ek hi button hai jo save bhi karega aur generate bhi -->
-        <button class="action-btn" id="mainBtn" onclick="processAll()">Generate & Save ID Card</button>
+        <button class="action-btn" id="mainBtn" onclick="generateOnly()">Generate ID Card</button>
     </div>
 
     <!-- 2. ID Card View -->
@@ -129,54 +128,35 @@
     </div>
 
     <button id="pdfBtn" class="action-btn pdf-btn" onclick="downloadPDF()">Download PDF</button>
-    <button id="editBtn" class="action-btn edit-btn" onclick="editForm()">Edit Details</button>
+    <button id="editBtn" class="action-btn edit-btn" onclick="editForm()">Create New / Edit</button>
 
     <script>
-    // Helper function: Photo ko sahi se read karne ke liye (Base64 conversion)
-function readImage(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = (e) => reject(e);
-        reader.readAsDataURL(file);
-    });
-}
-
-async function processAll() {
-    const btn = document.getElementById('mainBtn');
-    const name = document.getElementById('nameInput').value;
-    const roll = document.getElementById('rollInput').value;
-    const contact = document.getElementById('contactInput').value;
-    const session = document.getElementById('sessionInput').value;
-    const fileInput = document.getElementById('imageInput');
-    const file = fileInput.files[0];
-
-    // Validation
-    if (!name || !roll || !file) {
-        alert("Please fill Name, Roll No and Upload Photo!");
-        return;
+    function readImage(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(e);
+            reader.readAsDataURL(file);
+        });
     }
 
-    btn.innerText = "Processing & Saving...";
-    btn.disabled = true;
+    async function generateOnly() {
+        const name = document.getElementById('nameInput').value;
+        const roll = document.getElementById('rollInput').value;
+        const contact = document.getElementById('contactInput').value;
+        const session = document.getElementById('sessionInput').value;
+        const fileInput = document.getElementById('imageInput');
+        const file = fileInput.files[0];
 
-    try {
-        // 1. Photo ko read karein
-        const imageData = await readImage(file);
-        
-        // 2. Backend API Call
-        const response = await fetch('http://localhost:3000/save', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, roll, contact, session, image: imageData })
-        });
+        if (!name || !roll || !file) {
+            alert("Please fill Name, Roll No and Upload Photo!");
+            return;
+        }
 
-        // 3. Response Handling
-        if (response.ok) {
-            const resultText = await response.text(); // Response ko text format mein lein
-            console.log("Server Response:", resultText);
+        try {
+            const imageData = await readImage(file);
             
-            // UI Update: Card Details bharna
+            // Set Details to Card
             document.getElementById('displayPhoto').src = imageData;
             document.getElementById('resName').innerText = name;
             document.getElementById('resRoll').innerText = roll;
@@ -188,44 +168,34 @@ async function processAll() {
             qrDiv.innerHTML = "";
             new QRCode(qrDiv, { text: roll, width: 70, height: 70 });
 
-            // Visibility Toggle
+            // UI Toggle
             document.getElementById('regForm').style.display = 'none';
             document.getElementById('id-card-canvas').style.display = 'block';
             document.getElementById('pdfBtn').style.display = 'block';
             document.getElementById('editBtn').style.display = 'block';
 
-            alert("Successfully saved to Database and Generated!");
-        } else {
-            const errorMsg = await response.text();
-            alert("Database Error: " + errorMsg);
+        } catch (err) {
+            alert("Error processing image!");
         }
-    } catch (err) {
-        console.error("Fetch Error:", err);
-        alert("Connection Error: Make sure your Backend Server (Node.js) is running on port 3000!");
-    } finally {
-        btn.innerText = "Generate & Save ID Card";
-        btn.disabled = false;
     }
-}
 
-function editForm() {
-    document.getElementById('regForm').style.display = 'block';
-    document.getElementById('id-card-canvas').style.display = 'none';
-    document.getElementById('pdfBtn').style.display = 'none';
-    document.getElementById('editBtn').style.display = 'none';
-}
-
-function downloadPDF() {
-    const element = document.getElementById('id-card-canvas');
-    const opt = {
-        margin:       10,
-        filename:     'Student_ID_Card.pdf',
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  { scale: 3, useCORS: true },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-    html2pdf().from(element).set(opt).save();
-}
+    function editForm() {
+        document.getElementById('regForm').style.display = 'block';
+        document.getElementById('id-card-canvas').style.display = 'none';
+        document.getElementById('pdfBtn').style.display = 'none';
+        document.getElementById('editBtn').style.display = 'none';
+    }
+    function downloadPDF() {
+        const element = document.getElementById('id-card-canvas');
+        const opt = {
+            margin:       10,
+            filename:     'Student_ID_Card.pdf',
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 3, useCORS: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().from(element).set(opt).save();
+    }
     </script>
 </body>
 </html>
