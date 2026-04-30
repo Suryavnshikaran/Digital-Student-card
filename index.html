@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ID Card System - Vikrant University</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            color: white;
+            margin: 0;
+        }
+
+        .form-container {
+            background: white;
+            color: #333;
+            padding: 25px;
+            border-radius: 12px;
+            width: 360px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+            background: var(--primary);
+            color: white;
+            transition: 0.3s;
+        }
+
+        .pdf-btn { background: #10b981; color: white; display: none; margin-top: 20px; width: 350px; }
+        .edit-btn { background: #64748b; color: white; display: none; margin-top: 10px; width: 350px; }
+
+        /* --- CARD STYLING --- */
+        #id-card-canvas {
+            display: none;
+            width: 350px;
+            height: 500px;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            color: #1e293b;
+        }
+
+        .card-header { background: var(--primary); padding: 20px 10px; text-align: center; color: white; }
+        .card-header h2 { margin: 0; font-size: 1.2rem; text-transform: uppercase; }
+        
+        .profile-img-container {
+            width: 115px; height: 115px; border-radius: 50%; border: 5px solid white;
+            background: #f1f5f9; margin: -16px auto 10px; overflow: hidden; position: relative;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .profile-img-container img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .card-body { text-align: center; padding: 0 25px; }
+        .user-name { font-size: 1.5rem; margin: 10px 0 5px; font-weight: 600; }
+        .info-grid { text-align: left; font-size: 0.9rem; border-top: 1px solid #eee; padding-top: 15px; margin-top: 15px; }
+        .info-item { display: flex; justify-content: space-between; margin-bottom: 6px; }
+        .qr-section { margin-top: 15px; display: flex; justify-content: center; }
+        .card-footer { position: absolute; bottom: 0; width: 100%; height: 12px; background: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Form Section -->
+    <div class="form-container" id="regForm">
+        <h3 style="margin-top:0; text-align: center; color: var(--primary);">Student Registration</h3>
+        <label style="font-size: 0.8rem;">Upload Photo:</label>
+        <input type="file" id="imageInput" accept="image/*">
+        <input type="text" id="nameInput" placeholder="Full Name">
+        <input type="text" id="rollInput" placeholder="Roll Number">
+        <input type="text" id="contactInput" placeholder="Contact No">
+        <input type="text" id="sessionInput" placeholder="Session">
+        
+        <!-- Ab sirf ek hi button hai jo save bhi karega aur generate bhi -->
+        <button class="action-btn" id="mainBtn" onclick="processAll()">Generate & Save ID Card</button>
+    </div>
+
+    <!-- 2. ID Card View -->
+    <div id="id-card-canvas">
+        <div class="card-header">
+            <h2>Vikrant University</h2>
+            <p style="margin:5px 0 0; font-size:0.8rem; opacity: 0.9;">Student Identity Card</p>
+        </div>
+        <div class="profile-img-container">
+            <img id="displayPhoto" src="">
+        </div>
+        <div class="card-body">
+            <h2 class="user-name" id="resName">Student Name</h2>
+            <div style="color:var(--primary); font-weight:600; font-size:0.8rem;">B.TECH STUDENT</div>
+            <div class="info-grid">
+                <div class="info-item"><b>Roll No:</b> <span id="resRoll">-</span></div>
+                <div class="info-item"><b>Contact:</b> <span id="resContact">-</span></div>
+                <div class="info-item"><b>Session:</b> <span id="resSession">-</span></div>
+            </div>
+            <div class="qr-section"><div id="qrcode"></div></div>
+        </div>
+        <div class="card-footer"></div>
+    </div>
+
+    <button id="pdfBtn" class="action-btn pdf-btn" onclick="downloadPDF()">Download PDF</button>
+    <button id="editBtn" class="action-btn edit-btn" onclick="editForm()">Edit Details</button>
+
+    <script>
+    // Helper function: Photo ko sahi se read karne ke liye (Base64 conversion)
+function readImage(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = (e) => reject(e);
+        reader.readAsDataURL(file);
+    });
+}
+
+async function processAll() {
+    const btn = document.getElementById('mainBtn');
+    const name = document.getElementById('nameInput').value;
+    const roll = document.getElementById('rollInput').value;
+    const contact = document.getElementById('contactInput').value;
+    const session = document.getElementById('sessionInput').value;
+    const fileInput = document.getElementById('imageInput');
+    const file = fileInput.files[0];
+
+    // Validation
+    if (!name || !roll || !file) {
+        alert("Please fill Name, Roll No and Upload Photo!");
+        return;
+    }
+
+    btn.innerText = "Processing & Saving...";
+    btn.disabled = true;
+
+    try {
+        // 1. Photo ko read karein
+        const imageData = await readImage(file);
+        
+        // 2. Backend API Call
+        const response = await fetch('http://localhost:3000/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, roll, contact, session, image: imageData })
+        });
+
+        // 3. Response Handling
+        if (response.ok) {
+            const resultText = await response.text(); // Response ko text format mein lein
+            console.log("Server Response:", resultText);
+            
+            // UI Update: Card Details bharna
+            document.getElementById('displayPhoto').src = imageData;
+            document.getElementById('resName').innerText = name;
+            document.getElementById('resRoll').innerText = roll;
+            document.getElementById('resContact').innerText = contact || 'N/A';
+            document.getElementById('resSession').innerText = session || '2024-25';
+
+            // QR Code Generation
+            const qrDiv = document.getElementById("qrcode");
+            qrDiv.innerHTML = "";
+            new QRCode(qrDiv, { text: roll, width: 70, height: 70 });
+
+            // Visibility Toggle
+            document.getElementById('regForm').style.display = 'none';
+            document.getElementById('id-card-canvas').style.display = 'block';
+            document.getElementById('pdfBtn').style.display = 'block';
+            document.getElementById('editBtn').style.display = 'block';
+
+            alert("Successfully saved to Database and Generated!");
+        } else {
+            const errorMsg = await response.text();
+            alert("Database Error: " + errorMsg);
+        }
+    } catch (err) {
+        console.error("Fetch Error:", err);
+        alert("Connection Error: Make sure your Backend Server (Node.js) is running on port 3000!");
+    } finally {
+        btn.innerText = "Generate & Save ID Card";
+        btn.disabled = false;
+    }
+}
+
+function editForm() {
+    document.getElementById('regForm').style.display = 'block';
+    document.getElementById('id-card-canvas').style.display = 'none';
+    document.getElementById('pdfBtn').style.display = 'none';
+    document.getElementById('editBtn').style.display = 'none';
+}
+
+function downloadPDF() {
+    const element = document.getElementById('id-card-canvas');
+    const opt = {
+        margin:       10,
+        filename:     'Student_ID_Card.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 3, useCORS: true },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().from(element).set(opt).save();
+}
+    </script>
+</body>
+</html>
